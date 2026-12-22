@@ -21,6 +21,10 @@ export type ItineraryPackageSummary = {
   adults?: number;
   children?: number;
   rooms?: number;
+  extra_beds?: number;
+  child_without_bed?: number;
+  /** Set only when staff override the automatic rate (package rate / pax). */
+  per_person_price?: number;
   flights_included?: boolean;
 };
 

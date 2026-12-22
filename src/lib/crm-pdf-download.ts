@@ -56,8 +56,8 @@ const ITINERARY_CAPTURE_BOOST_CSS = `
     position: relative !important;
     z-index: 3 !important;
   }
-  .itin-letterhead-content * { color: #ffffff !important; }
-  .itin-letterhead-tag { color: #f5ecd6 !important; }
+  .itin-doc .itin-letterhead-content * { color: #ffffff !important; }
+  .itin-doc .itin-letterhead-content .itin-letterhead-tag { color: #f5ecd6 !important; }
   .crm-pdf-hero {
     position: relative !important;
     min-height: 168px !important;
@@ -109,12 +109,11 @@ const ITINERARY_CAPTURE_BOOST_CSS = `
   }
   .itin-chip { background: #0c1929 !important; color: #ffffff !important; }
   .itin-chip--gold { background: #f5ecd6 !important; color: #0c1929 !important; }
-  .itin-chip--rate { background: #0c1929 !important; color: #ffffff !important; font-weight: 700 !important; }
   .itin-pay-footer {
     background: #0c1929 !important;
     color: #ffffff !important;
   }
-  .itin-pay-footer * { color: #ffffff !important; }
+  .itin-doc .itin-pay-footer * { color: #ffffff !important; }
 `;
 
 function safeFilename(name: string): string {
@@ -393,8 +392,8 @@ async function runHtml2Pdf(
     scrollY: 0,
     width: captureW,
     windowWidth: itinerary ? Math.max(captureW, A4_CONTENT_WIDTH_PX) : captureW,
-    height: captureH,
-    windowHeight: captureH,
+    // Page breaks make the itinerary taller than captureH; a fixed height would cut off its last lines.
+    ...(itinerary ? {} : { height: captureH, windowHeight: captureH }),
     onclone: (clonedDoc: Document, _el?: HTMLElement) => {
       if (itinerary) {
         itineraryOnClone(clonedDoc, imageMode, styleSource);

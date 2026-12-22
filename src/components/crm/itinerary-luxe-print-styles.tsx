@@ -2,7 +2,8 @@
 export function ItineraryLuxePrintStyles() {
   return (
     <style>{`
-      .itinerary-pdf-root {
+      /* Also on .itin-doc: the PDF capture copies only that node, not the root around it. */
+      .itinerary-pdf-root, .itin-doc {
         --itin-navy: #0c1929;
         --itin-navy-mid: #1a3050;
         --itin-gold: #b8860b;
@@ -75,12 +76,6 @@ export function ItineraryLuxePrintStyles() {
       .itin-letterhead-tag { margin: 3px 0 0; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; color: #f5ecd6; opacity: 0.95; }
       .itin-letterhead-right { text-align: right; font-size: 12px; line-height: 1.5; opacity: 0.95; flex-shrink: 0; color: #fff; }
       .itin-letterhead-right p { margin: 0 0 3px; }
-      .itin-chip--rate {
-        background: #0c1929 !important;
-        color: #fff !important;
-        font-weight: 700 !important;
-        border: 1px solid #b8860b !important;
-      }
 
       /* Cover title */
       .itin-cover {
@@ -103,13 +98,26 @@ export function ItineraryLuxePrintStyles() {
       }
       .itin-chip--gold { background: var(--itin-gold-light); color: var(--itin-navy); border: 1px solid var(--itin-gold); }
 
+      /* Price band (table layout so the PDF capture matches the preview) */
+      .itin-price {
+        display: table; table-layout: fixed; width: 100%; box-sizing: border-box; margin: 16px 0 0;
+        border: 2px solid #b8860b; border-radius: 8px; background: #fffdf7;
+      }
+      .itin-price-cell { display: table-cell; padding: 10px 16px 16px; vertical-align: top; }
+      .itin-price-cell + .itin-price-cell { border-left: 1px solid #b8860b; }
+      .itin-price-label {
+        font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: #7a5a07;
+      }
+      .itin-price-value { margin-top: 2px; font-size: 28px; line-height: 1.2; font-weight: 800; color: #0c1929; }
+
       /* Client facts row */
       .itin-facts {
         display: grid; grid-template-columns: repeat(3, 1fr); gap: 0;
         margin: 16px 0 0; border: 1px solid var(--itin-line); border-radius: 8px; overflow: hidden;
       }
-      .itin-facts--4 { grid-template-columns: repeat(2, 1fr); }
-      @media (min-width: 500px) { .itin-facts--4 { grid-template-columns: repeat(4, 1fr); } }
+      .itin-facts.itin-facts--counts {
+        grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; margin-top: 8px;
+      }
       .itin-fact {
         padding: 10px 12px; border-right: 1px solid var(--itin-line); background: #fff;
       }
@@ -188,9 +196,7 @@ export function ItineraryLuxePrintStyles() {
       }
 
       .itin-day-badge {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
+        display: inline-block; /* the PDF capture misplaces text after a space inside a flex box */
         padding: 4px 10px;
         border-radius: 6px;
         background: var(--itin-navy);

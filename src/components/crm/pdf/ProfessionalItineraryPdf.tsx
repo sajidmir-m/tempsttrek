@@ -4,6 +4,7 @@ import type { ResolvedBranding } from '@/hooks/useSiteBranding';
 import type { ItinerarySections } from '@/components/crm/types';
 import type { BookingVoucherPayload } from '@/lib/crm-catalog';
 import { countDaysBetween, countNightsBetween, nightStayForDay } from '@/lib/itinerary-utils';
+import { perPersonRate, tripIdLabel } from '@/lib/itinerary-package';
 import ItineraryPdfPolicies from './ItineraryPdfPolicies';
 import type { DestinationDetail } from '../itinerary/DestinationDayCards';
 import { resolvePdfHeroImage } from '@/lib/pdf-branding';
@@ -106,7 +107,7 @@ export default function ProfessionalItineraryPdf({
   const travelEnd = itin.travel_end ? String(itin.travel_end) : '';
   const nights = countNightsBetween(String(itin.travel_start || ''), String(itin.travel_end || ''));
   const days = countDaysBetween(String(itin.travel_start || ''), String(itin.travel_end || ''));
-  const itinNumber = itin.itinerary_number ? String(itin.itinerary_number) : String(itin.id || '').slice(0, 8);
+  const tripId = tripIdLabel(itin.itinerary_number, itin.id);
   const quote = itin.quote_price != null ? Number(itin.quote_price) : null;
   const ps = sections.package_summary;
   const headerAssets = assets.filter((a) => a.after_day == null);
@@ -115,16 +116,20 @@ export default function ProfessionalItineraryPdf({
 
   const headerBg = resolvePdfHeroImage(branding.pdfHeaderImageUrl);
 
-  const facts: { label: string; value: string; isRate?: boolean }[] = [
+  const perPerson = perPersonRate(quote, ps);
+  const hasQuote = quote != null && quote > 0;
+
+  const guestFacts = [
     { label: 'Guest', value: String(itin.customer_name || '—') },
     { label: 'Phone', value: String(itin.customer_phone || '—') },
     { label: 'Email', value: String(itin.customer_email || '—') },
   ];
-  if (quote != null && quote > 0) facts.push({ label: 'Package Rate', value: `₹ ${quote.toLocaleString('en-IN')}`, isRate: true });
-  if (ps?.pax != null) facts.push({ label: 'Pax', value: String(ps.pax) });
-  if (ps?.rooms != null) facts.push({ label: 'Rooms', value: String(ps.rooms) });
-
-  const factsClass = facts.length > 3 ? 'itin-facts itin-facts--4' : 'itin-facts';
+  const countFacts = [
+    { label: 'Pax', value: ps?.pax },
+    { label: 'Rooms', value: ps?.rooms },
+    { label: 'Extra bed', value: ps?.extra_beds },
+    { label: 'Child without bed', value: ps?.child_without_bed },
+  ].filter((f) => f.value != null);
 
   return (
     <div className="itin-doc itinerary-pdf-pro">
@@ -158,24 +163,45 @@ export default function ProfessionalItineraryPdf({
         <p className="itin-cover-eyebrow">Personal travel dossier</p>
         <h1 className="itin-cover-title">{String(itin.title ?? 'Kashmir tour package')}</h1>
         <div className="itin-cover-meta">
-          <span className="itin-chip">Ref #{itinNumber}</span>
-          {quote != null && quote > 0 ? (
-            <span className="itin-chip itin-chip--rate">Rate: ₹ {quote.toLocaleString('en-IN')}</span>
-          ) : null}
+          <span className="itin-chip">Trip ID: {tripId}</span>
           {nights > 0 ? <span className="itin-chip itin-chip--gold">{nights} nights · {days} days</span> : null}
           {travelStart ? <span className="itin-chip itin-chip--gold">From {travelStart}</span> : null}
           {travelEnd ? <span className="itin-chip itin-chip--gold">To {travelEnd}</span> : null}
         </div>
-        <div className={factsClass}>
-          {facts.map((f) => (
-            <div key={f.label} className={`itin-fact ${f.isRate ? 'itin-fact--rate' : ''}`}>
-              <div className="itin-fact-label">{f.label}</div>
-              <div className="itin-fact-value" style={f.isRate ? { fontWeight: 800, color: '#0c1929' } : undefined}>
-                {f.value}
+        {hasQuote || perPerson != null ? (
+          <div className="itin-price">
+            {hasQuote ? (
+              <div className="itin-price-cell">
+                <div className="itin-price-label">Package rate</div>
+                <div className="itin-price-value">₹ {quote.toLocaleString('en-IN')}</div>
               </div>
+            ) : null}
+            {perPerson != null ? (
+              <div className="itin-price-cell">
+                <div className="itin-price-label">Per person</div>
+                <div className="itin-price-value">₹ {perPerson.toLocaleString('en-IN')}</div>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+        <div className="itin-facts">
+          {guestFacts.map((f) => (
+            <div key={f.label} className="itin-fact">
+              <div className="itin-fact-label">{f.label}</div>
+              <div className="itin-fact-value">{f.value}</div>
             </div>
           ))}
         </div>
+        {countFacts.length > 0 ? (
+          <div className="itin-facts itin-facts--counts">
+            {countFacts.map((f) => (
+              <div key={f.label} className="itin-fact">
+                <div className="itin-fact-label">{f.label}</div>
+                <div className="itin-fact-value">{f.value}</div>
+              </div>
+            ))}
+          </div>
+        ) : null}
       </div>
 
       {(sections.night_stays?.length ?? 0) > 0 ? (
@@ -293,7 +319,7 @@ export default function ProfessionalItineraryPdf({
               return (
                 <div key={idx} className="itin-day-card pdf-avoid-break">
                   <div className="itin-day-card-header">
-                    <div className="itin-day-badge">Day {padDay(dayNum)}</div>
+                    <div className="itin-day-badge">{`Day ${padDay(dayNum)}`}</div>
                     <div className="itin-day-header-text">
                       <h3 className="itin-day-title">{dayTitle}</h3>
                       {routeSubtitle ? <p className="itin-day-route">{routeSubtitle}</p> : null}
