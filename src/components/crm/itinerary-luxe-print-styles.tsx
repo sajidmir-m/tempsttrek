@@ -108,11 +108,11 @@ export function ItineraryLuxePrintStyles() {
       .itin-price-label {
         font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: #7a5a07;
       }
-      .itin-price-value { margin-top: 2px; font-size: 28px; line-height: 1.2; font-weight: 800; color: #0c1929; }
+      .itin-price-value { margin-top: 2px; font-size: 28px; line-height: 1.2; font-weight: 800; color: #0c1929; white-space: nowrap; }
 
       /* Client facts row */
       .itin-facts {
-        display: grid; grid-template-columns: repeat(3, 1fr); gap: 0;
+        display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 0;
         margin: 16px 0 0; border: 1px solid var(--itin-line); border-radius: 8px; overflow: hidden;
       }
       .itin-facts.itin-facts--counts {
@@ -126,7 +126,8 @@ export function ItineraryLuxePrintStyles() {
         font-size: 8px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.12em;
         color: var(--itin-gold); margin-bottom: 3px;
       }
-      .itin-fact-value { font-size: 12px; font-weight: 700; color: var(--itin-ink); word-break: break-word; }
+      /* The letter-spacing makes the PDF capture place each letter, so a wrapped email is not garbled. */
+      .itin-fact-value { letter-spacing: 0.01em; font-size: 12px; font-weight: 700; color: var(--itin-ink); word-break: break-word; }
 
       /* Sections */
       .itin-section { margin-top: 22px; padding: 0 2px; }
@@ -523,6 +524,10 @@ export function ItineraryLuxePrintStyles() {
       }
 
       @media (max-width: 640px) {
+        .itinerary-pdf-root:not(.itinerary-pdf-exporting) .itin-letterhead-content { flex-direction: column; align-items: flex-start; }
+        .itinerary-pdf-root:not(.itinerary-pdf-exporting) .itin-letterhead-right { text-align: left; }
+        .itinerary-pdf-root:not(.itinerary-pdf-exporting) .itin-price-cell { padding: 10px 12px 12px; }
+        .itinerary-pdf-root:not(.itinerary-pdf-exporting) .itin-price-value { font-size: 22px; }
         .itinerary-pdf-root:not(.itinerary-pdf-exporting) .itin-facts { grid-template-columns: 1fr 1fr; }
         .itinerary-pdf-root:not(.itinerary-pdf-exporting) .itin-inc-grid,
         .itinerary-pdf-root:not(.itinerary-pdf-exporting) .itin-gallery { grid-template-columns: 1fr; }
