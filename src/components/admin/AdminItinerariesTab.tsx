@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { supabase } from '@/lib/supabase';
+import { ensureTripId } from '@/lib/itinerary-trip-id';
 import { Plus, Trash2, Save, ClipboardList, FileDown } from 'lucide-react';
 
 export type CRMItinerary = {
@@ -89,12 +90,22 @@ export default function AdminItinerariesTab({ canDelete }: { canDelete: boolean 
         ...(draft.id ? {} : { created_by: session?.user?.id ?? null }),
       };
 
+      let savedId = draft.id;
       if (draft.id) {
         const { error } = await supabase.from('crm_itineraries').update(payload).eq('id', draft.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from('crm_itineraries').insert(payload as Record<string, unknown>);
+        const { data, error } = await supabase
+          .from('crm_itineraries')
+          .insert(payload as Record<string, unknown>)
+          .select('id')
+          .maybeSingle();
         if (error) throw error;
+        savedId = (data as { id?: string } | null)?.id;
+      }
+      if (savedId) {
+        const trip = await ensureTripId(supabase, savedId);
+        if (!trip.ok) alert('Itinerary saved but no Trip ID was assigned. Save it again to retry. ' + trip.error);
       }
       await fetchRows();
       setDraft(null);

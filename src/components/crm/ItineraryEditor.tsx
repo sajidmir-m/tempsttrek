@@ -13,6 +13,7 @@ import DayHotelPicker, { type CatalogHotel } from './itinerary/DayHotelPicker';
 import { normalizeItinerarySections, buildNightStaysForRange, buildHotelNotesFromNightStays } from '@/lib/itinerary-utils';
 import type { ItineraryNightStay, ItineraryPackageSummary } from './types';
 import { syncItineraryHotelsFromNightStays } from '@/lib/itinerary-hotel-sync';
+import { ensureTripId } from '@/lib/itinerary-trip-id';
 import { DEFAULT_ITINERARY_POLICIES } from '@/lib/itinerary-policies';
 import {
   DEFAULT_ITINERARY_EXCLUSIONS,
@@ -445,6 +446,9 @@ export default function ItineraryEditor({
       }
 
       if (savedId) {
+        const trip = await ensureTripId(supabase, savedId);
+        if (!trip.ok) alert('Itinerary saved but no Trip ID was assigned. Save it again to retry. ' + trip.error);
+
         const sync = await syncItineraryHotelsFromNightStays(savedId, finalSections.night_stays);
         if (!sync.ok) alert('Itinerary saved but hotel links failed: ' + sync.error);
       }
@@ -600,7 +604,7 @@ export default function ItineraryEditor({
           <p className="text-xs font-semibold tracking-[0.25em] uppercase text-emerald-700">Itinerary</p>
           <h2 className="text-lg font-extrabold text-gray-900">{itineraryId ? 'Edit itinerary' : 'New itinerary'}</h2>
           <p className="text-sm font-bold text-gray-700">
-            Trip ID: {row.itinerary_number || (itineraryId ? 'Not assigned yet' : 'Assigned on save')}
+            Trip ID: {row.itinerary_number || 'Assigned on save'}
           </p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
