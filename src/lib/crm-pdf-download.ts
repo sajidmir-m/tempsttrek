@@ -56,8 +56,8 @@ const ITINERARY_CAPTURE_BOOST_CSS = `
     position: relative !important;
     z-index: 3 !important;
   }
-  .itin-letterhead-content * { color: #ffffff !important; }
-  .itin-letterhead-tag { color: #f5ecd6 !important; }
+  .itin-doc .itin-letterhead-content * { color: #ffffff !important; }
+  .itin-doc .itin-letterhead-content .itin-letterhead-tag { color: #f5ecd6 !important; }
   .crm-pdf-hero {
     position: relative !important;
     min-height: 168px !important;
@@ -109,12 +109,11 @@ const ITINERARY_CAPTURE_BOOST_CSS = `
   }
   .itin-chip { background: #0c1929 !important; color: #ffffff !important; }
   .itin-chip--gold { background: #f5ecd6 !important; color: #0c1929 !important; }
-  .itin-chip--rate { background: #0c1929 !important; color: #ffffff !important; font-weight: 700 !important; }
   .itin-pay-footer {
     background: #0c1929 !important;
     color: #ffffff !important;
   }
-  .itin-pay-footer * { color: #ffffff !important; }
+  .itin-doc .itin-pay-footer * { color: #ffffff !important; }
 `;
 
 function safeFilename(name: string): string {
@@ -245,6 +244,11 @@ function beginItineraryCapture(element: HTMLElement): ItineraryCaptureSession {
     }
   });
 
+  // globals.css zooms the desktop page, but the capture frame is too narrow to match that rule.
+  // html2pdf measures page breaks on this page, so both must use the same scale.
+  const prevZoom = document.body.style.zoom;
+  document.body.style.zoom = '1';
+
   const prevWidth = captureEl.style.width;
   const prevMaxWidth = captureEl.style.maxWidth;
   captureEl.style.width = `${A4_CONTENT_WIDTH_PX}px`;
@@ -257,6 +261,7 @@ function beginItineraryCapture(element: HTMLElement): ItineraryCaptureSession {
     captureEl,
     styleSource,
     cleanup: () => {
+      document.body.style.zoom = prevZoom;
       captureEl.style.width = prevWidth;
       captureEl.style.maxWidth = prevMaxWidth;
       for (const { el, visibility } of hiddenChrome) {
@@ -377,7 +382,8 @@ async function runHtml2Pdf(
 
   const narrow = itinerary ? false : narrowPdfViewport();
   const scale = itinerary ? 2 : narrow ? 1.35 : 1.75;
-  const margin = itinerary ? [8, 6, 10, 6] : narrow ? [6, 6, 10, 6] : [8, 8, 12, 8];
+  // 10mm sides leave 190mm = A4_CONTENT_WIDTH_PX. Any other width shifts page breaks so they cut through cards.
+  const margin = itinerary ? [8, 10, 10, 10] : narrow ? [6, 6, 10, 6] : [8, 8, 12, 8];
 
   const captureW = Math.max(captureEl.scrollWidth, captureEl.offsetWidth, 1);
   const captureH = Math.max(captureEl.scrollHeight, captureEl.offsetHeight, 1);
@@ -393,8 +399,8 @@ async function runHtml2Pdf(
     scrollY: 0,
     width: captureW,
     windowWidth: itinerary ? Math.max(captureW, A4_CONTENT_WIDTH_PX) : captureW,
-    height: captureH,
-    windowHeight: captureH,
+    // Page breaks make the itinerary taller than captureH; a fixed height would cut off its last lines.
+    ...(itinerary ? {} : { height: captureH, windowHeight: captureH }),
     onclone: (clonedDoc: Document, _el?: HTMLElement) => {
       if (itinerary) {
         itineraryOnClone(clonedDoc, imageMode, styleSource);
@@ -412,7 +418,7 @@ async function runHtml2Pdf(
   };
 
   const pagebreakAvoid = itinerary
-    ? ['.itin-letterhead', '.itin-cover', '.itin-day', '.itin-hotel-card']
+    ? ['.itin-letterhead', '.itin-cover', '.itin-day-card', '.itin-hotel-card']
     : [
         '.pdf-avoid-break',
         '.pdf-keep-together',

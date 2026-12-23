@@ -28,7 +28,7 @@ export default function ItineraryList() {
 
       const { data, error } = await supabase
         .from('crm_itineraries')
-        .select('id,title,customer_name,customer_phone,travel_start,travel_end,status,updated_at,sections,cover_image_url,itinerary_body,internal_notes,customer_email')
+        .select('id,itinerary_number,quote_price,title,customer_name,customer_phone,travel_start,travel_end,status,updated_at,sections,cover_image_url,itinerary_body,internal_notes,customer_email')
         .order('updated_at', { ascending: false });
       if (error) throw error;
       setRows((data || []) as CRMItineraryRow[]);
@@ -49,6 +49,7 @@ export default function ItineraryList() {
     if (!q) return rows;
     return rows.filter((r) => {
       const hay = [
+        r.itinerary_number || '',
         r.title,
         r.customer_name || '',
         r.customer_phone || '',
@@ -104,6 +105,7 @@ export default function ItineraryList() {
             <table className="w-full min-w-[640px] text-sm">
               <thead className="bg-gray-50 text-left text-xs uppercase text-gray-500">
                 <tr>
+                  <th className="px-5 py-3">Trip ID</th>
                   <th className="px-5 py-3">Title</th>
                   <th className="px-5 py-3">Guest</th>
                   <th className="px-5 py-3">Dates</th>
@@ -115,19 +117,20 @@ export default function ItineraryList() {
               <tbody className="divide-y divide-gray-100">
                 {loading ? (
                   <tr>
-                    <td colSpan={6} className="px-6 py-10 text-center text-gray-500">
+                    <td colSpan={7} className="px-6 py-10 text-center text-gray-500">
                       Loading…
                     </td>
                   </tr>
                 ) : filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-6 py-12 text-center text-gray-500">
+                    <td colSpan={7} className="px-6 py-12 text-center text-gray-500">
                       No itineraries found.
                     </td>
                   </tr>
                 ) : (
                   filtered.map((r) => (
                     <tr key={r.id} className="hover:bg-gray-50">
+                      <td className="px-5 py-3 font-bold text-gray-900 whitespace-nowrap">{r.itinerary_number || '—'}</td>
                       <td className="px-5 py-3 font-semibold text-gray-900">{r.title}</td>
                       <td className="px-5 py-3">{[r.customer_name, r.customer_phone].filter(Boolean).join(' · ') || '—'}</td>
                       <td className="px-5 py-3 text-gray-600">{[r.travel_start, r.travel_end].filter(Boolean).join(' → ') || '—'}</td>

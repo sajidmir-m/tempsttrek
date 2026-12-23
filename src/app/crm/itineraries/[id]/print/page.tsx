@@ -7,6 +7,7 @@ import PrintPdfToolbar from '@/components/crm/PrintPdfToolbar';
 import { ItineraryLuxePrintStyles } from '@/components/crm/itinerary-luxe-print-styles';
 import ProfessionalItineraryPdf from '@/components/crm/pdf/ProfessionalItineraryPdf';
 import type { ItineraryPdfHotel } from '@/components/crm/pdf/ProfessionalItineraryPdf';
+import { tripIdLabel } from '@/lib/itinerary-package';
 import { normalizeItinerarySections } from '@/lib/itinerary-utils';
 import type { ItinerarySections } from '@/components/crm/types';
 import type { BookingVoucherPayload } from '@/lib/crm-catalog';
@@ -128,7 +129,7 @@ function ItineraryPrintPageInner() {
       .trim()
       .slice(0, 48)
       .replace(/[^\w\u0900-\u0FFF\-]+/g, '_');
-    return `${slug || 'itinerary'}-${id.slice(0, 8)}.pdf`;
+    return `${slug || 'itinerary'}-${tripIdLabel(itin.itinerary_number, id)}.pdf`;
   }, [itin, id]);
 
   const handleDownloadPdf = useCallback(async () => {

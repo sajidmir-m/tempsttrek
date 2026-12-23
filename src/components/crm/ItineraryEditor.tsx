@@ -11,9 +11,16 @@ import DestinationTypeahead from './itinerary/DestinationTypeahead';
 import DestinationDayCards from './itinerary/DestinationDayCards';
 import DayHotelPicker, { type CatalogHotel } from './itinerary/DayHotelPicker';
 import { normalizeItinerarySections, buildNightStaysForRange, buildHotelNotesFromNightStays } from '@/lib/itinerary-utils';
-import type { ItineraryNightStay } from './types';
+import type { ItineraryNightStay, ItineraryPackageSummary } from './types';
 import { syncItineraryHotelsFromNightStays } from '@/lib/itinerary-hotel-sync';
+import { ensureTripId } from '@/lib/itinerary-trip-id';
 import { DEFAULT_ITINERARY_POLICIES } from '@/lib/itinerary-policies';
+import {
+  DEFAULT_ITINERARY_EXCLUSIONS,
+  DEFAULT_ITINERARY_INCLUSIONS,
+  autoPerPersonRate,
+  perPersonRate,
+} from '@/lib/itinerary-package';
 import { todayYmd, validateTravelRange } from '@/lib/crm-date-rules';
 
 function isMissingCrmItineraryAssetsTable(err: unknown): boolean {
@@ -35,8 +42,8 @@ const defaultSections = (): ItinerarySections => ({
     { day: 2, title: 'Local sightseeing', body: '', destination_ids: [] },
   ],
   night_stays: [],
-  inclusions: ['Hotel stay', 'Private cab'],
-  exclusions: [],
+  inclusions: [...DEFAULT_ITINERARY_INCLUSIONS],
+  exclusions: [...DEFAULT_ITINERARY_EXCLUSIONS],
   transfers: '',
   hotel_notes: '',
   ...DEFAULT_ITINERARY_POLICIES,
@@ -114,6 +121,59 @@ function SlotImageUploader({
   );
 }
 
+/** One inclusion/exclusion line, edited in place. Leaving it blank removes it. */
+function EditableListItem({
+  label,
+  value,
+  onChange,
+  onRemove,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  onRemove: () => void;
+}) {
+  // Blank lines are dropped from the saved list, so hold an emptied line here until blur.
+  const [blankDraft, setBlankDraft] = useState<string | null>(null);
+  return (
+    <div className="flex items-center justify-between gap-2 rounded-xl border border-gray-100 bg-gray-50 px-3 py-2">
+      <textarea
+        aria-label={label}
+        rows={1}
+        className="min-w-0 flex-1 resize-none rounded-lg border border-transparent bg-transparent px-1.5 py-1 text-sm text-gray-800 [field-sizing:content] hover:border-gray-200 focus:border-teal-500 focus:bg-white focus:outline-none"
+        value={blankDraft ?? value}
+        onChange={(e) => {
+          const next = e.target.value.replace(/\n/g, ' ');
+          if (next.trim()) {
+            setBlankDraft(null);
+            onChange(next);
+          } else {
+            setBlankDraft(next);
+          }
+        }}
+        onBlur={() => {
+          if (blankDraft === null) return;
+          setBlankDraft(null);
+          onRemove();
+        }}
+      />
+      <button
+        type="button"
+        aria-label={`Remove ${label.toLowerCase()}`}
+        // Keep focus in the line so blur does not remove it before this click does.
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => {
+          setBlankDraft(null);
+          onRemove();
+        }}
+        className="shrink-0 text-red-600 hover:text-red-700"
+      >
+        <Trash2 size={16} />
+      </button>
+    </div>
+  );
+}
+
 export default function ItineraryEditor({
   itineraryId,
   canDelete,
@@ -147,6 +207,9 @@ export default function ItineraryEditor({
   const [roomCategories, setRoomCategories] = useState<{ id: string; name: string }[]>([]);
 
   const sections = useMemo(() => normalizeItinerarySections(row.sections as ItinerarySections), [row.sections]);
+
+  const autoPerPerson = autoPerPersonRate(row.quote_price, sections.package_summary?.pax);
+  const effectivePerPerson = perPersonRate(row.quote_price, sections.package_summary);
 
   const travelStart = (row.travel_start as string) || null;
   const travelEnd = (row.travel_end as string) || null;
@@ -321,6 +384,18 @@ export default function ItineraryEditor({
     else setNewExc('');
   };
 
+  const updateListItem = (key: 'inclusions' | 'exclusions', idx: number, val: string) => {
+    const next = sections[key].map((x, i) => (i === idx ? val : x));
+    setRow((p) => ({ ...p, sections: { ...sections, [key]: next } }));
+  };
+
+  const patchSummary = (patch: Partial<ItineraryPackageSummary>) => {
+    setRow((p) => ({
+      ...p,
+      sections: { ...sections, package_summary: { ...sections.package_summary, ...patch } },
+    }));
+  };
+
   const removeListItem = (key: 'inclusions' | 'exclusions', idx: number) => {
     const next = (sections as any)[key].filter((_: string, i: number) => i !== idx);
     setRow((p) => ({ ...p, sections: { ...sections, [key]: next } }));
@@ -371,6 +446,9 @@ export default function ItineraryEditor({
       }
 
       if (savedId) {
+        const trip = await ensureTripId(supabase, savedId);
+        if (!trip.ok) alert('Itinerary saved but no Trip ID was assigned. Save it again to retry. ' + trip.error);
+
         const sync = await syncItineraryHotelsFromNightStays(savedId, finalSections.night_stays);
         if (!sync.ok) alert('Itinerary saved but hotel links failed: ' + sync.error);
       }
@@ -525,6 +603,9 @@ export default function ItineraryEditor({
         <div className="min-w-0">
           <p className="text-xs font-semibold tracking-[0.25em] uppercase text-emerald-700">Itinerary</p>
           <h2 className="text-lg font-extrabold text-gray-900">{itineraryId ? 'Edit itinerary' : 'New itinerary'}</h2>
+          <p className="text-sm font-bold text-gray-700">
+            Trip ID: {row.itinerary_number || 'Assigned on save'}
+          </p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           {itineraryId && (
@@ -648,6 +729,28 @@ export default function ItineraryEditor({
                 setRow((p) => ({ ...p, quote_price: e.target.value ? Number(e.target.value) : null }))
               }
             />
+          </div>
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center justify-between">
+              <label htmlFor="itin-per-person" className="text-xs font-semibold text-gray-700">
+                Per person rate (₹)
+              </label>
+              {effectivePerPerson != null ? (
+                <span className="text-xs font-semibold text-slate-700 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md">
+                  ₹ {effectivePerPerson.toLocaleString('en-IN')}
+                </span>
+              ) : null}
+            </div>
+            <input
+              id="itin-per-person"
+              type="number"
+              min={0}
+              className="border rounded-xl px-4 py-3 text-sm font-semibold text-gray-900 bg-white"
+              placeholder={autoPerPerson != null ? `Auto: ${autoPerPerson}` : 'Enter rate and pax'}
+              value={sections.package_summary?.per_person_price ?? ''}
+              onChange={(e) => patchSummary({ per_person_price: Number(e.target.value) || undefined })}
+            />
+            <p className="text-xs text-gray-500">Leave blank to use package rate ÷ pax.</p>
           </div>
         </div>
 
@@ -838,19 +941,13 @@ export default function ItineraryEditor({
                   <p className="text-sm text-gray-500">No inclusions yet.</p>
                 ) : (
                   sections.inclusions.map((x, i) => (
-                    <div
+                    <EditableListItem
                       key={i}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-gray-100 bg-gray-50 px-3 py-2"
-                    >
-                      <p className="min-w-0 flex-1 break-words text-sm text-gray-800">{x}</p>
-                      <button
-                        type="button"
-                        onClick={() => removeListItem('inclusions', i)}
-                        className="shrink-0 text-red-600 hover:text-red-700"
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
+                      label={`Inclusion ${i + 1}`}
+                      value={x}
+                      onChange={(v) => updateListItem('inclusions', i, v)}
+                      onRemove={() => removeListItem('inclusions', i)}
+                    />
                   ))
                 )}
               </div>
@@ -878,19 +975,13 @@ export default function ItineraryEditor({
                   <p className="text-sm text-gray-500">No exclusions yet.</p>
                 ) : (
                   sections.exclusions.map((x, i) => (
-                    <div
+                    <EditableListItem
                       key={i}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-gray-100 bg-gray-50 px-3 py-2"
-                    >
-                      <p className="min-w-0 flex-1 break-words text-sm text-gray-800">{x}</p>
-                      <button
-                        type="button"
-                        onClick={() => removeListItem('exclusions', i)}
-                        className="shrink-0 text-red-600 hover:text-red-700"
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
+                      label={`Exclusion ${i + 1}`}
+                      value={x}
+                      onChange={(v) => updateListItem('exclusions', i, v)}
+                      onRemove={() => removeListItem('exclusions', i)}
+                    />
                   ))
                 )}
               </div>
@@ -962,6 +1053,24 @@ export default function ItineraryEditor({
                   },
                 }))
               }
+            />
+            <input
+              type="number"
+              min={0}
+              placeholder="Extra beds"
+              aria-label="Extra beds"
+              className="border rounded-xl px-3 py-2 text-sm"
+              value={sections.package_summary?.extra_beds ?? ''}
+              onChange={(e) => patchSummary({ extra_beds: Number(e.target.value) || undefined })}
+            />
+            <input
+              type="number"
+              min={0}
+              placeholder="Child without bed"
+              aria-label="Child without bed"
+              className="border rounded-xl px-3 py-2 text-sm"
+              value={sections.package_summary?.child_without_bed ?? ''}
+              onChange={(e) => patchSummary({ child_without_bed: Number(e.target.value) || undefined })}
             />
             <label className="flex h-[42px] cursor-pointer items-center gap-2.5 rounded-xl border border-gray-200 bg-gray-50/60 px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100">
               <input
